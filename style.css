@@ -171,27 +171,14 @@ body:not(.room) .logo {
   top: 21px;
   z-index: 4;
 }
-.logo i {
-  width: 34px;
-  height: 34px;
-  color: white;
-  mask-size: 22px;
+.logo span {
+  font-weight: 1000;
+  letter-spacing: -0.8px;
+  color: #16303d;
 }
-.logo:before,
-.logo:after {
-  content: "";
-  position: absolute;
-  width: 34px;
-  height: 34px;
-  background: var(--dark);
-  border-radius: 9px;
-}
-.logo:after {
-  width: 8px;
-  height: 8px;
-  background: #efba5b;
-  left: 24px;
-  top: 4px;
+.logo span b {
+  color: #149983;
+  font-weight: 1000;
 }
 nav {
   display: flex;

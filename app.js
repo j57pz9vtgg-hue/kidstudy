@@ -383,7 +383,18 @@ function render() {
   $("main").innerHTML = room
     ? exercise(room)
     : [home, books, lab, arena, review, progress, parentView][page]();
-  document.title = `${room ? room.title : labels[page]} · kidstudy.`;
+  const tab = room
+    ? room.title
+    : [
+        "",
+        subjects[subject] + " lớp " + grade.value,
+        "English Lab",
+        "Sân luyện thi",
+        "Sổ ôn tập",
+        "Tiến độ",
+        ["Phụ huynh", "Lịch sử học", "Sổ ôn tập", "Kế hoạch"][parentTab],
+      ][page];
+  document.title = tab ? tab + " | KidStudy" : "KidStudy — Học & luyện thi";
 }
 function weekly() {
   const today = dateKey(new Date());
