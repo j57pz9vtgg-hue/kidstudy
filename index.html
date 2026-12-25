@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="style.css" />
     <script defer src="config.js"></script>
     <script defer src="cloud.js"></script>
+    <script defer src="lessons.js"></script>
     <script defer src="app.js"></script>
   </head>
   <body>
@@ -16,13 +17,14 @@
           ><i style="--icon: url(assets/book-open.svg)"></i>kidstudy.</a
         >
         <nav></nav>
+        <strong id="pageName"></strong><button id="pause">Tạm dừng</button>
         <label
           ><select aria-label="Chọn lớp"></select
           ><i style="--icon: url(assets/chevron-down.svg)"></i></label
         ><button id="profile" aria-label="Hồ sơ học sinh">AN</button>
       </div>
     </header>
-    <main class="wrap"></main>
+    <main></main>
     <dialog>
       <button id="close" aria-label="Đóng">
         <i style="--icon: url(assets/x.svg)"></i>

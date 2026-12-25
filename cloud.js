@@ -69,8 +69,17 @@ function combine(remote, local) {
         total(passed)
       );
     });
+    function latest(field) {
+      const map = { ...l[field] };
+      for (const [id, item] of Object.entries(r[field] || {})) {
+        if (!map[id] || item.updated > map[id].updated) map[id] = item;
+      }
+      return map;
+    }
     merged[k] = {
       date,
+      runs: latest("runs"),
+      reviews: latest("reviews"),
       done: union(l.date === date ? l.done : [], r.date === date ? r.done : []),
       counts,
       passed,
@@ -85,6 +94,10 @@ function refreshStudent() {
     readRecord(profilePrefix + selected) ||
       readRecord(profilePrefix + "original"),
   );
+  if (!current) {
+    current = { id: "original", name: "An", grade: "1" };
+    saveProfile(current);
+  }
   grade.value = current.grade;
   load();
 }
