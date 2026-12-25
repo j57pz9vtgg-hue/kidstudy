@@ -1,0 +1,15 @@
+// Thêm bên trong match /databases/{database}/documents, cùng cấp với quy tắc learning.
+match /users/{userId}/kidstudy/family {
+  function isParent() {
+    return request.auth != null && request.auth.uid == userId
+      && request.auth.token.firebase.sign_in_provider == "google.com";
+  }
+  allow read: if isParent();
+  allow create, update: if isParent()
+    && !exists(/databases/$(database)/documents/users/$(userId)/learning/_accountDeletion)
+    && request.resource.data.keys().hasOnly(['body','updatedAt'])
+    && request.resource.data.body is string
+    && request.resource.data.body.size() <= 700000
+    && request.resource.data.updatedAt == request.time;
+  allow delete: if isParent();
+}

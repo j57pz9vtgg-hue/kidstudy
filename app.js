@@ -8,9 +8,10 @@ grade.innerHTML = [1, 2, 3, 4, 5]
 const profilePrefix = "kidstudy:profile:";
 const activeKey = "kidstudy:active";
 function saveProfile(student) {
-  localStorage.setItem(profilePrefix + student.id, JSON.stringify(student));
+  student.updated = Date.now();
+  saveRecord(profilePrefix + student.id, student);
 }
-if (!localStorage.getItem(profilePrefix + "original")) {
+if (!readRecord(profilePrefix + "original")) {
   saveProfile({
     id: "original",
     name: localStorage.student || "An",
@@ -18,14 +19,12 @@ if (!localStorage.getItem(profilePrefix + "original")) {
   });
 }
 let current = JSON.parse(
-  localStorage.getItem(
-    profilePrefix + (localStorage.getItem(activeKey) || "original"),
-  ),
+  readRecord(profilePrefix + (readRecord(activeKey) || "original")),
 );
 grade.value = current.grade;
 function activate(student) {
   current = student;
-  localStorage.setItem(activeKey, student.id);
+  localStorage.setItem(scope + activeKey, student.id);
   grade.value = student.grade;
   modal.close();
   load();
@@ -42,35 +41,50 @@ const tile = (name, color) =>
   '<b class="icon ' + color + '">' + icon(name) + "</b>";
 const mobile = (t) => '<span class="mobile">' + t + "</span>";
 const desktop = (t) => '<span class="desktop">' + t + "</span>";
-const date = new Date(),
+let today, stamp;
+function updateDate() {
+  const date = new Date();
   today = date.toLocaleDateString("sv-SE");
-const stamp =
-  ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"][
-    date.getDay()
-  ] +
-  " · " +
-  date.getDate() +
-  "/" +
-  (date.getMonth() + 1);
+  stamp =
+    [
+      "Chủ Nhật",
+      "Thứ Hai",
+      "Thứ Ba",
+      "Thứ Tư",
+      "Thứ Năm",
+      "Thứ Sáu",
+      "Thứ Bảy",
+    ][date.getDay()] +
+    " · " +
+    date.getDate() +
+    "/" +
+    (date.getMonth() + 1);
+}
 let state, key, tasks, counts;
 function load() {
+  updateDate();
   // Preserve existing progress under the original per-grade keys.
   const original = current.id === "original";
   key = original
     ? "kidstudy-" + grade.value
     : "kidstudy:" + current.id + ":" + grade.value;
-  state = JSON.parse(localStorage.getItem(key) || "null") || {
+  state = JSON.parse(readRecord(key) || "null") || {
     date: today,
     done: original && +grade.value === 1 ? [0] : [],
     counts: original && +grade.value === 1 ? [5, 4, 3, 2] : [0, 0, 0, 0],
     passed: [],
   };
+  state.history ??= {};
+  if (state.done.length)
+    state.history[state.date] = [
+      ...new Set([...(state.history[state.date] || []), ...state.done]),
+    ];
   if (state.date !== today) {
     state.done = [];
     state.date = today;
   }
   counts = state.counts;
-  localStorage.setItem(key, JSON.stringify(state));
+  saveRecord(key, state);
   const limit = [0, 10, 100, 1000, 10000, 100000][grade.value];
   tasks = [
     "Đọc số từ 0 đến " + limit,
@@ -204,6 +218,29 @@ function render() {
       practice,
       goal + daily + books,
     ][page];
+  if (page === 3) {
+    const section = document.createElement("section");
+    section.innerHTML = '<h2>Lịch sử học tập</h2><div class="list card"></div>';
+    const list = section.lastChild;
+    const titles = [...tasks, ...subjects.slice(1), ...exams];
+    const dates = Object.keys(state.history).sort().reverse();
+    for (const day of dates) {
+      const row = document.createElement("div");
+      row.className = "history-row";
+      const dayLabel = document.createElement("strong");
+      dayLabel.textContent = day.split("-").reverse().join("/");
+      const lessons = document.createElement("small");
+      lessons.textContent = state.history[day]
+        .map((i) => titles[i])
+        .join(" · ");
+      row.append(dayLabel, lessons);
+      list.append(row);
+    }
+    if (!dates.length)
+      list.innerHTML =
+        '<p class="history-row">Chưa có bài học nào hoàn thành ở lớp này.</p>';
+    $("main").append(section);
+  }
   $("h1").textContent = page ? tabs[page] : "Kế hoạch học của " + name;
 }
 function desktopInline(t) {
@@ -270,12 +307,15 @@ function quiz(id) {
           $("[role=status]").textContent = "Chưa đúng, thử lại nhé!";
           return;
         }
+        if (today !== new Date().toLocaleDateString("sv-SE")) load();
+        const completed = (state.history[today] ??= []);
+        if (!completed.includes(id)) completed.push(id);
         if (id < 3 && !state.done.includes(id)) state.done.push(id);
         if (!state.passed.includes(id)) {
           state.passed.push(id);
           if (id < 6) counts[[0, 0, 2, 1, 2, 3][id]]++;
         }
-        localStorage.setItem(key, JSON.stringify(state));
+        saveRecord(key, state);
         render();
         openPanel(
           "<h2>Chính xác!</h2><p>Đáp án đúng là " +
@@ -291,15 +331,16 @@ $("main").onclick = (e) => {
   if (button) quiz(+button.dataset.id);
 };
 function profiles() {
-  return Object.keys(localStorage)
+  return Object.keys(records())
     .filter((k) => k.startsWith(profilePrefix))
-    .map((k) => JSON.parse(localStorage.getItem(k)))
+    .map((k) => JSON.parse(readRecord(k)))
     .sort((a, b) => a.name.localeCompare(b.name, "vi"));
 }
 function showProfiles() {
   openPanel(
-    '<h2>Hồ sơ học sinh</h2><div id="students"></div><button class="cta" id="add">+ Thêm học sinh</button><button id="edit">Sửa hồ sơ hiện tại</button><small>Hồ sơ và tiến độ được lưu trên trình duyệt này.</small>',
+    '<h2>Hồ sơ học sinh</h2><div id="students"></div><button class="cta" id="add">+ Thêm học sinh</button><button id="edit">Sửa hồ sơ hiện tại</button><div id="syncControls"></div>',
   );
+  syncControls();
   for (const student of profiles()) {
     const row = document.createElement("button");
     const selected = student.id === current.id;
@@ -373,3 +414,4 @@ window.onhashchange = () => {
   window.scrollTo(0, 0);
 };
 load();
+startCloud();

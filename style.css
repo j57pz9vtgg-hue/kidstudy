@@ -632,3 +632,22 @@ article input {
     padding-right: 86px;
   }
 }
+.history-row {
+  padding: 14px 0;
+}
+.history-row + .history-row {
+  border-top: 1px solid var(--line);
+}
+#syncControls {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+#syncControls button {
+  justify-content: center;
+  color: var(--rust);
+}
+#syncControls small {
+  margin-top: 8px;
+}
