@@ -600,3 +600,35 @@ article .green {
     --icon: url(assets/chevron-right.svg) !important;
   }
 }
+h1,
+#students span {
+  overflow-wrap: anywhere;
+}
+#students small {
+  margin: 0 0 0 auto;
+  white-space: nowrap;
+}
+#edit,
+#back {
+  justify-content: center;
+  color: var(--rust);
+}
+article label {
+  position: static;
+  margin-top: 14px;
+}
+article select,
+article input {
+  width: 100%;
+  margin-top: 5px;
+  font-size: 16px;
+  appearance: auto;
+}
+article input {
+  cursor: text;
+}
+@media (max-width: 850px) {
+  h1 {
+    padding-right: 86px;
+  }
+}

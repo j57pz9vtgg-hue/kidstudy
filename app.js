@@ -5,7 +5,31 @@ const grade = $("select"),
 grade.innerHTML = [1, 2, 3, 4, 5]
   .map((n) => '<option value="' + n + '">Lớp ' + n + "</option>")
   .join("");
-grade.value = localStorage.grade || 1;
+const profilePrefix = "kidstudy:profile:";
+const activeKey = "kidstudy:active";
+function saveProfile(student) {
+  localStorage.setItem(profilePrefix + student.id, JSON.stringify(student));
+}
+if (!localStorage.getItem(profilePrefix + "original")) {
+  saveProfile({
+    id: "original",
+    name: localStorage.student || "An",
+    grade: localStorage.grade || "1",
+  });
+}
+let current = JSON.parse(
+  localStorage.getItem(
+    profilePrefix + (localStorage.getItem(activeKey) || "original"),
+  ),
+);
+grade.value = current.grade;
+function activate(student) {
+  current = student;
+  localStorage.setItem(activeKey, student.id);
+  grade.value = student.grade;
+  modal.close();
+  load();
+}
 const subjects = ["Toán", "Tiếng Việt", "Tiếng Anh", "Tự nhiên & Xã hội"];
 const icons = ["calculator", "book-open-text", "languages", "leaf"];
 const colors = ["blue", "pink", "green", "gold"];
@@ -30,11 +54,15 @@ const stamp =
   (date.getMonth() + 1);
 let state, key, tasks, counts;
 function load() {
-  key = "kidstudy-" + grade.value;
+  // Preserve existing progress under the original per-grade keys.
+  const original = current.id === "original";
+  key = original
+    ? "kidstudy-" + grade.value
+    : "kidstudy:" + current.id + ":" + grade.value;
   state = JSON.parse(localStorage.getItem(key) || "null") || {
     date: today,
-    done: +grade.value === 1 ? [0] : [],
-    counts: +grade.value === 1 ? [5, 4, 3, 2] : [0, 0, 0, 0],
+    done: original && +grade.value === 1 ? [0] : [],
+    counts: original && +grade.value === 1 ? [5, 4, 3, 2] : [0, 0, 0, 0],
     passed: [],
   };
   if (state.date !== today) {
@@ -53,7 +81,7 @@ function load() {
 }
 function render() {
   const page = Math.max(0, routes.indexOf(location.hash.slice(1)));
-  const name = localStorage.student || "An";
+  const name = current.name;
   $("#profile").textContent = name.slice(0, 2).toUpperCase();
   $("nav").innerHTML = tabs
     .map(
@@ -262,24 +290,82 @@ $("main").onclick = (e) => {
   const button = e.target.closest("[data-id]");
   if (button) quiz(+button.dataset.id);
 };
-$("#profile").onclick = () => {
+function profiles() {
+  return Object.keys(localStorage)
+    .filter((k) => k.startsWith(profilePrefix))
+    .map((k) => JSON.parse(localStorage.getItem(k)))
+    .sort((a, b) => a.name.localeCompare(b.name, "vi"));
+}
+function showProfiles() {
   openPanel(
-    '<h2>Hồ sơ học sinh</h2><form><p>Tên học sinh</p><input aria-label="Tên học sinh" required pattern=".*\\S.*" maxlength="20"><button class="cta">Lưu</button></form>',
+    '<h2>Hồ sơ học sinh</h2><div id="students"></div><button class="cta" id="add">+ Thêm học sinh</button><button id="edit">Sửa hồ sơ hiện tại</button><small>Hồ sơ và tiến độ được lưu trên trình duyệt này.</small>',
   );
-  $("input").value = localStorage.student || "An";
+  for (const student of profiles()) {
+    const row = document.createElement("button");
+    const selected = student.id === current.id;
+    row.className = selected ? "card active" : "card";
+    row.innerHTML =
+      "<span></span><small>Lớp " +
+      Number(student.grade) +
+      "</small>" +
+      (selected ? icon("check") : icon("chevron-right"));
+    row.firstChild.textContent = student.name;
+    row.onclick = () => activate(student);
+    $("#students").append(row);
+  }
+  $("#add").onclick = () => studentForm(true);
+  $("#edit").onclick = () => studentForm(false);
+}
+function studentForm(adding) {
+  openPanel(
+    "<h2>" +
+      (adding ? "Thêm học sinh" : "Sửa hồ sơ") +
+      '</h2><form><label for="studentName">Tên học sinh</label><input id="studentName" required maxlength="40" autocomplete="off" placeholder="Ví dụ: Minh Anh"><label for="studentGrade">Lớp</label><select id="studentGrade">' +
+      grade.innerHTML +
+      '</select><button class="cta">Lưu</button><button type="button" id="back">Quay lại</button></form>',
+  );
+  const input = $("#studentName"),
+    level = $("#studentGrade");
+  level.value = current.grade;
+  input.value = adding ? "" : current.name;
+  input.focus();
+  input.oninput = level.onchange = () => input.setCustomValidity("");
+  $("#back").onclick = showProfiles;
   $("form").onsubmit = (e) => {
     e.preventDefault();
-    localStorage.student = $("input").value.trim();
-    modal.close();
-    render();
+    const name = input.value.trim().replace(/\s+/g, " ").normalize();
+    const duplicate = profiles().some(
+      (s) =>
+        (adding || s.id !== current.id) &&
+        s.grade === level.value &&
+        s.name.toLowerCase() === name.toLowerCase(),
+    );
+    if (!name || duplicate) {
+      input.setCustomValidity(
+        !name
+          ? "Vui lòng nhập tên học sinh."
+          : "Đã có học sinh cùng tên và lớp. Hãy thêm biệt danh.",
+      );
+      input.reportValidity();
+      return;
+    }
+    const student = {
+      id: adding ? crypto.randomUUID() : current.id,
+      name,
+      grade: level.value,
+    };
+    saveProfile(student);
+    activate(student);
   };
-};
+}
+$("#profile").onclick = showProfiles;
 $("#close").onclick = () => modal.close();
 modal.onclick = (e) => {
   if (e.target === modal) modal.close();
 };
 grade.onchange = () => {
-  localStorage.grade = grade.value;
+  current.grade = grade.value;
+  saveProfile(current);
   load();
 };
 window.onhashchange = () => {
